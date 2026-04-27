@@ -1,0 +1,20 @@
+{
+  "name": "gemini-openai-proxy",
+  "version": "1.0.0",
+  "description": "OpenAI-compatible API wrapper for Gemini CLI",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test:stream": "node test-stream.js",
+    "test:multi-user": "node test-multi-user.js"
+  },
+  "keywords": [
+    "gemini",
+    "openai",
+    "proxy",
+    "cli",
+    "ai"
+  ],
+  "author": "",
+  "license": "MIT"
+}
