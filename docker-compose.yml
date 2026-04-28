@@ -1,0 +1,16 @@
+services:
+  gemini-api:
+    build: .
+    container_name: gemini-api
+    ports:
+      - "8081:8080"
+    environment:
+      - GEMINI_CLI_TRUST_WORKSPACE=true
+      - ADOC_SKIP_UPDATE_CHECK=true
+      - NODE_ENV=production
+    volumes:
+      # Mount the entire .gemini directory for config, history, and auth
+      - ${USERPROFILE:-~}/.gemini:/root/.gemini
+      # Mount project-specific skills if they exist (adjust path as needed)
+      - ../../.gemini/skills:/root/.gemini/skills:ro
+    restart: unless-stopped

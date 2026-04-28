@@ -53,19 +53,26 @@ const server = http.createServer((req, res) => {
                 
                 console.log(`[STEP] JSON Parsing: ${parsingEnd - parsingStart}ms | Session: ${sanitizedSessionId} | Stream: ${stream}`);
 
-                const cmdStart = Date.now();
-                const fullCmd = `/usr/local/bin/gemini -p "${lastMessage.replace(/"/g, '\\"')}" -o ${stream ? 'stream-json' : 'text'} --yolo -m gemini-3.1-flash-lite-preview --skip-trust --history-path "${sessionHistoryPath}"`;
+                const args = [
+                    '-p', lastMessage,
+                    '-o', stream ? 'stream-json' : 'text',
+                    '--yolo',
+                    '--skip-trust'
+                ];
                 
-                console.log(`[EXEC] ${fullCmd}`);
+                console.log(`[EXEC] gemini ${args.join(' ')}`);
 
-                const child = spawn(fullCmd, [], {
-                    cwd: EMPTY_DIR,
-                    shell: true,
+                const child = spawn('gemini', args, {
                     env: { 
                         ...process.env, 
                         NO_COLOR: '1',
-                        GEMINI_CLI_CONFIG_DIR: '/root/.gemini'
+                        GEMINI_CLI_CONFIG_DIR: '/root/.gemini',
+                        TERM: 'xterm-256color'
                     }
+                });
+
+                child.on('spawn', () => {
+                    console.log(`[SPAWN] Process started with PID ${child.pid}`);
                 });
 
                 child.on('error', (err) => {
@@ -120,13 +127,12 @@ const server = http.createServer((req, res) => {
                     });
 
                     child.stderr.on('data', (data) => {
-                        // Log stderr but don't break stream unless process fails
-                        console.error(`[Gemini Stderr] ${data.toString().trim()}`);
+                        console.error(`[Gemini Stderr] ${data.toString()}`);
                     });
 
-                    child.on('close', (code) => {
+                    child.on('close', (code, signal) => {
                         if (code !== 0) {
-                            console.error(`Gemini process exited with code ${code}`);
+                            console.error(`Gemini process exited with code ${code} and signal ${signal}`);
                         }
                         
                         // Send final chunk with finish_reason
@@ -149,9 +155,11 @@ const server = http.createServer((req, res) => {
                         console.log(`[TIMING] Stream Closed | Total: ${((reqEnd - reqStart)/1000).toFixed(2)}s | Code: ${code}`);
                     });
 
-                    // Handle client disconnect
-                    req.on('close', () => {
-                        child.kill();
+                    // Handle client disconnect or response end
+                    res.on('close', () => {
+                        if (!child.killed) {
+                            child.kill();
+                        }
                     });
 
                 } else {
